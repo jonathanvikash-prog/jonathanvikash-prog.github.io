@@ -16,7 +16,7 @@ animated "context switch" bands mark the way in and out.
 
 | Section | Built as |
 | --- | --- |
-| Hero | A live 3D autonomous-systems cell: conveyor, vision gantry, 4-axis arm with rotating wrist, sorting humanoid robots, quad drones and ordnance (rifles, missiles) into three staging bays |
+| Hero | A live 3D secured factory cell: conveyor, vision gantry and a 4-axis arm sort humanoid robots, quad drones and ordnance into three bays. Around the cell is an OT network in Purdue zones (L1 PLC cabinets, L2 HMI + SCADA + network sensor, L3 historian/core switch + OT firewall) with live cable traffic, internet attacks blocked at the firewall and HMI→PLC anomalies flagged and contained (simulated) |
 | About | A blueprint datasheet, with a "target lock" on the portrait |
 | Education | A linear axis: the carriage moves from HND toward BEng as you scroll |
 | Projects | An inspection line: on wide screens the projects ride a conveyor sideways |
@@ -58,7 +58,7 @@ No libraries and no build step: GitHub Pages serves the files as they are.
 
 **Change the network map.** Nodes live in `MAP_NODES` in `script.js` (longitude/latitude, label, tone: `home`, `org` or `edu`). Arcs are drawn automatically. Any element with a matching `data-node` lights up its node on hover or focus. Add a matching button to `.netmap-legend` for keyboard users.
 
-**Change the hero cell.** In `scene.js`, `BAYS` sets the staging bays (position, slots, colour) and `KINDS` the products and which bay each goes to.
+**Change the hero cell.** In `scene.js`, `BAYS` sets the staging bays (position, slots, colour) and `KINDS` the products and which bay each goes to. The OT network lives under "OT network": `ZONES` (floor zones), `TAGS` (device labels), `LINKS` (cable runs), and `net.threatIn` / `net.anomalyIn` in the simulation set how often attacks and anomalies happen.
 
 **Change colours.** Edit the tokens at the top of `style.css`. `--signal` is the hardware amber, `--cyber` the cyberspace green and `--vision` the camera cyan. `--humanoid`, `--drone` and `--weapon` colour the bays and the hero HUD.
 

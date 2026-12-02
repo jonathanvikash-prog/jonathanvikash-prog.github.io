@@ -929,6 +929,21 @@ html.lightbox-open {
 .hud-drone { color: var(--drone); }
 .hud-weapon { color: var(--weapon); }
 
+/* Security counters: one row under a divider */
+.hud-grid .hud-sec {
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--night-line-strong);
+}
+
+.hud-blocked dd { color: var(--threat); }
+.hud-alerts dd { color: var(--signal); }
+
+@media (max-width: 999.98px) {
+    .hud-grid .hud-sec {
+        display: none;
+    }
+}
+
 .hud-hint {
     margin-top: 0.8rem;
     padding-top: 0.7rem;

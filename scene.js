@@ -26,7 +26,9 @@
         humanoid: document.querySelector('[data-hud="humanoid"]'),
         drone: document.querySelector('[data-hud="drone"]'),
         weapon: document.querySelector('[data-hud="weapon"]'),
-        cycle: document.querySelector('[data-hud="cycle"]')
+        cycle: document.querySelector('[data-hud="cycle"]'),
+        blocked: document.querySelector('[data-hud="blocked"]'),
+        alerts: document.querySelector('[data-hud="alerts"]')
     };
 
 
@@ -319,6 +321,148 @@
     addStatic(bake(frustum(34, 30, 0, 9, 18, C.dark), T(BX, 0, BZ)));
     addStatic(bake(frustum(30.5, 30.5, 9, 9.6, 18, C.amber, { e: true, capBottom: false }), T(BX, 0, BZ)), -1);
 
+    /* ---------------------------------------------------------
+       OT network: the cell is a secured plant, laid out in
+       Purdue-model zones. L1 control (PLCs), L2 supervisory
+       (HMI, SCADA, network sensor), L3 operations + DMZ
+       (historian / core switch, OT firewall).
+       --------------------------------------------------------- */
+
+    const GLASS = [14, 22, 40];
+    const leds = [];                  /* blinking status lights, animated per frame */
+
+    function addLed(mesh, rate, phase, mode) {
+        leds.push({ mesh: mesh, rate: rate, phase: phase, mode: mode || "blink" });
+    }
+
+    /* PLC cabinets (front faces +z, toward the cell) */
+    [[-112, "PLC-01"], [-78, "PLC-02"]].forEach(function (p, i) {
+        const x0 = p[0];
+        addStatic(box(x0 - 1, 0, -97, x0 + 31, 4, -79, C.dark, ["bottom"]));
+        addStatic(box(x0, 4, -96, x0 + 30, 64, -80, C.graphite, ["bottom"]));
+        addStatic(box(x0 + 4, 24, -80, x0 + 26, 56, -79.4, GLASS, ["back", "bottom"]), -0.5);
+        addStatic(box(x0 + 6, 42, -79.4, x0 + 24, 50, -78.9, C.steel, ["back", "bottom"]), -0.8);
+        addStatic(box(x0, 60, -80, x0 + 30, 62, -79.5, C.amber, ["back", "bottom"], { e: true }), -0.8);
+        for (let k = 0; k < 4; k++) {
+            const lx = x0 + 7 + k * 4.5;
+            addLed(box(lx, 30, -79.4, lx + 2.2, 32.2, -78.8, k === 3 ? C.amber : C.green, ["back"], { e: true }), 1.4 + k * 0.7 + i, k * 1.3 + i);
+        }
+    });
+
+    /* HMI-02: operator panel on a pedestal beside the line */
+    addStatic(box(-210, 0, -70, -190, 2, -54, C.dark, ["bottom"]));
+    addStatic(box(-202, 2, -64, -198, 40, -60, C.dark, ["bottom"]));
+    addStatic(box(-216, 38, -66, -184, 60, -60, C.graphite));
+    addStatic(box(-213, 41, -60, -187, 57, -59.6, [22, 70, 110], ["back"], { e: true }), -0.5);
+    addStatic(box(-210, 51, -59.6, -196, 53.5, -59.2, C.lens, ["back"], { e: true }), -0.9);
+    addStatic(box(-210, 46, -59.6, -201, 48.5, -59.2, C.green, ["back"], { e: true }), -0.9);
+    addLed(box(-194, 44, -59.6, -190, 48, -59.2, C.amber, ["back"], { e: true }), 2.2, 0.5);
+
+    /* SCADA workstation: desk, three screens, chair */
+    addStatic(box(-216, 26, -230, -144, 30, -202, C.dark));
+    addStatic(box(-214, 0, -228, -210, 26, -204, C.dark, ["top", "bottom"]));
+    addStatic(box(-150, 0, -228, -146, 26, -204, C.dark, ["top", "bottom"]));
+    [[-200, [40, 130, 210]], [-180, [30, 190, 120]], [-160, [210, 140, 40]]].forEach(function (m) {
+        const cxm = m[0];
+        addStatic(box(cxm - 1.5, 30, -225, cxm + 1.5, 37, -222, C.joint, ["bottom"]));
+        addStatic(box(cxm - 10, 36, -226, cxm + 10, 51, -222, C.joint));
+        addStatic(box(cxm - 9, 37, -222, cxm + 9, 50, -221.6, m[1].map((v) => Math.round(v * 0.55)), ["back"], { e: true }), -0.5);
+        addLed(box(cxm - 7, 40, -221.6, cxm + 3, 42, -221.2, m[1], ["back"], { e: true }), 0.8, cxm, "fade");
+    });
+    addStatic(box(-186, 0, -196, -174, 16, -186, C.graphite));
+    addStatic(box(-186, 16, -190, -174, 34, -187, C.graphite));
+
+    /* Historian + core switch rack (L3) */
+    addStatic(box(46, 0, -208, 70, 84, -184, C.graphite, ["bottom"]));
+    for (let k = 0; k < 8; k++) {
+        const y = 10 + k * 9;
+        addStatic(box(49, y, -184, 63, y + 2, -183.6, [36, 60, 96], ["back"]), -0.5);
+        addLed(box(65, y, -184, 67, y + 2, -183.5, k % 3 ? C.green : C.lens, ["back"], { e: true }), 3 + k * 0.9, k * 0.8);
+    }
+    addStatic(box(46, 80, -184, 70, 82, -183.6, C.lens, ["back"], { e: true }), -0.6);
+
+    /* OT firewall at the DMZ edge */
+    addStatic(box(122, 0, -175, 130, 30, -167, C.dark, ["bottom"]));
+    addStatic(box(108, 30, -182, 144, 43, -160, C.graphite));
+    const FW_STRIP = box(111, 34, -160, 141, 37.5, -159.6, C.red, ["back"], { e: true });
+    for (let k = 0; k < 5; k++) {
+        addLed(box(112 + k * 4, 39, -160, 114 + k * 4, 41, -159.6, C.green, ["back"], { e: true }), 5 + k, k);
+    }
+
+    /* Passive network detection sensor, fed by a SPAN port */
+    addStatic(box(-143, 0, -133, -137, 22, -127, C.dark, ["bottom"]));
+    addStatic(box(-154, 22, -140, -126, 31, -120, C.armor));
+    const NDR_STRIP = box(-151, 25, -120, -129, 27.5, -119.6, C.green, ["back"], { e: true });
+    const NDR_ALERT = box(-151, 25, -120, -129, 27.5, -119.6, C.amber, ["back"], { e: true });
+
+    /* CCTV on poles */
+    [[256, -156, -1], [-250, -262, 1]].forEach(function (p) {
+        const x = p[0], z = p[1], s = p[2];
+        addStatic(box(x - 2, 0, z - 2, x + 2, 96, z + 2, C.dark, ["bottom"]));
+        addStatic(box(x + (s < 0 ? -12 : 0), 92, z - 1.2, x + (s < 0 ? 0 : 12), 95, z + 1.2, C.dark));
+        const bx = x + s * 14;
+        addStatic(box(bx - 7, 84, z - 4, bx + 7, 92, z + 4, C.armor));
+        addLed(box(bx + s * 7, 86, z - 2, bx + s * 7.6, 90, z + 2, C.red, null, { e: true }), 1.1, x);
+    });
+
+    /* Zones (floor polygons, [x, z]) */
+    const ZONES = [
+        { label: "L1 · CONTROL", color: "255,178,28", poly: [[-440, -44], [-125, -44], [-125, -150], [272, -150], [272, 136], [-440, 136]], tag: [-436, 128] },
+        { label: "L2 · SUPERVISORY", color: "59,224,255", poly: [[-262, -262], [-132, -262], [-132, -50], [-262, -50]], tag: [-258, -56] },
+        { label: "L3 · OPS + DMZ", color: "255,77,109", poly: [[30, -240], [164, -240], [164, -156], [30, -156]], tag: [34, -162] }
+    ];
+
+    /* Device anchors for labels: [x, y, z] */
+    const TAGS = [
+        { name: "PLC-01", at: [-97, 70, -88], c: "255,178,28" },
+        { name: "PLC-02", at: [-63, 70, -88], c: "255,178,28" },
+        { name: "HMI-02", at: [-200, 66, -63], c: "59,224,255" },
+        { name: "SCADA", at: [-180, 58, -224], c: "59,224,255" },
+        { name: "NDR SENSOR", at: [-140, 36, -130], c: "43,255,136" },
+        { name: "HISTORIAN · CORE SW", at: [58, 90, -196], c: "255,77,109" },
+        { name: "FW-OT", at: [126, 48, -171], c: "255,77,109" }
+    ];
+
+    /* Cable runs on the floor, [x, z] polylines */
+    const LINKS = {
+        scada: [[-180, -202], [-180, -176], [44, -176], [44, -184]],
+        fw: [[70, -190], [100, -190], [100, -171], [108, -171]],
+        hmi: [[40, -184], [40, -168], [-200, -168], [-200, -70]],
+        plc1: [[50, -184], [50, -160], [-97, -160], [-97, -97]],
+        plc2: [[56, -184], [56, -152], [-63, -152], [-63, -97]],
+        cam: [[-97, -79], [-97, -54], [-150, -54], [-150, -42]],
+        arm: [[-63, -79], [-63, -52], [64, -52], [76, -24]],
+        span: [[62, -184], [62, -144], [-140, -144], [-140, -140]]
+    };
+    const ANOMALY_PATH = [[-200, -70], [-200, -168], [-97, -168], [-97, -97]];
+    const INTERNET = [330, -440];
+    const FW_POS = [126, 44, -171];
+    const NDR_POS = [-140, 32, -130];
+    const PLC1_POS = [-97, 66, -88];
+
+    function pathInfo(pts) {
+        const cum = [0];
+        for (let i = 1; i < pts.length; i++) {
+            cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        }
+        return { pts: pts, cum: cum, len: cum[cum.length - 1] };
+    }
+
+    function pathPoint(info, s) {
+        const pts = info.pts;
+        for (let i = 1; i < pts.length; i++) {
+            if (s <= info.cum[i] || i === pts.length - 1) {
+                const seg = info.cum[i] - info.cum[i - 1] || 1;
+                const t = clamp((s - info.cum[i - 1]) / seg, 0, 1);
+                return [lerp(pts[i - 1][0], pts[i][0], t), lerp(pts[i - 1][1], pts[i][1], t)];
+            }
+        }
+        return pts[pts.length - 1];
+    }
+
+    const LINK_INFO = Object.keys(LINKS).map((k) => Object.assign({ key: k }, pathInfo(LINKS[k])));
+
+
     /* Scan beam: translucent pyramid from the lens to the belt */
     const beamTip = [CAM_X, 110, 0];
     const beamBase = [[CAM_X - 12, BELT_TOP + 0.4, -BELT_Z], [CAM_X + 12, BELT_TOP + 0.4, -BELT_Z], [CAM_X + 12, BELT_TOP + 0.4, BELT_Z], [CAM_X - 12, BELT_TOP + 0.4, BELT_Z]];
@@ -476,6 +620,107 @@
         detections: [],
         beamFlash: 0
     };
+
+    /* OT network simulation ------------------------------------------ */
+
+    const net = {
+        packets: [],
+        fx: [],
+        spawnIn: 0.2,
+        threatIn: 3.5,
+        anomalyIn: 9,
+        blocked: 0,
+        alerts: 0,
+        fwFlash: 0,
+        ndrFlash: 0,
+        ndrAmber: false
+    };
+
+    function sendPacket(info, opts) {
+        const o = opts || {};
+        net.packets.push({
+            info: info,
+            s: o.reverse ? info.len : 0,
+            dir: o.reverse ? -1 : 1,
+            speed: o.speed || 95,
+            color: o.color || "59,224,255",
+            kind: o.kind || "data",
+            y: o.y || 1,
+            onArrive: o.onArrive
+        });
+    }
+
+    function addFx(type, pos, text, color) {
+        net.fx.push({ type: type, pos: pos, text: text, color: color, t0: state.time });
+    }
+
+    function launchThreat() {
+        const info = pathInfo([INTERNET, [FW_POS[0], FW_POS[2]]]);
+        sendPacket(info, {
+            kind: "threat", color: "255,77,109", speed: 150, y: 40,
+            onArrive: function () {
+                net.blocked += 1;
+                net.fwFlash = 1;
+                addFx("ring", FW_POS, "BLOCKED · FW-OT", "255,77,109");
+                if (hud.blocked) { hud.blocked.textContent = String(net.blocked); }
+            }
+        });
+    }
+
+    function launchAnomaly() {
+        net.ndrFlash = 1;
+        net.ndrAmber = true;
+        addFx("ring", NDR_POS, "ANOMALY · HMI-02 → PLC-01 WRITE", "255,178,28");
+        sendPacket(pathInfo(ANOMALY_PATH), {
+            kind: "anomaly", color: "255,178,28", speed: 70, y: 1.5,
+            onArrive: function () {
+                net.alerts += 1;
+                net.ndrAmber = false;
+                addFx("ring", PLC1_POS, "CONTAINED · WRITE DENIED", "43,255,136");
+                if (hud.alerts) { hud.alerts.textContent = String(net.alerts); }
+            }
+        });
+    }
+
+    function stepNet(dt) {
+        net.fwFlash = Math.max(0, net.fwFlash - dt * 1.4);
+        net.ndrFlash = Math.max(0, net.ndrFlash - dt * 0.8);
+
+        net.spawnIn -= dt;
+        if (net.spawnIn <= 0) {
+            const info = LINK_INFO[Math.floor(Math.random() * LINK_INFO.length)];
+            const span = info.key === "span";
+            sendPacket(info, {
+                reverse: Math.random() < 0.5 && !span,
+                color: span ? "43,255,136" : (Math.random() < 0.7 ? "59,224,255" : "43,255,136"),
+                speed: rand(80, 120)
+            });
+            net.spawnIn = rand(0.12, 0.3);
+        }
+
+        net.threatIn -= dt;
+        if (net.threatIn <= 0) {
+            launchThreat();
+            net.threatIn = rand(4.5, 7.5);
+        }
+
+        net.anomalyIn -= dt;
+        if (net.anomalyIn <= 0) {
+            launchAnomaly();
+            net.anomalyIn = rand(11, 16);
+        }
+
+        for (let i = net.packets.length - 1; i >= 0; i--) {
+            const p = net.packets[i];
+            p.s += p.speed * p.dir * dt;
+            if (p.s > p.info.len || p.s < 0) {
+                net.packets.splice(i, 1);
+                if (p.onArrive) { p.onArrive(); }
+            }
+        }
+
+        net.fx = net.fx.filter((f) => state.time - f.t0 < 2.2);
+    }
 
     const HOME = (function () {
         const a = (150 * Math.PI) / 180;
@@ -835,6 +1080,8 @@
         });
 
         state.detections = state.detections.filter((d) => state.time - d.t0 < 1.3);
+
+        stepNet(dt);
     }
 
 
@@ -1061,11 +1308,157 @@
         ctx.stroke();
         ctx.restore();
 
+        drawZones();
+        drawCables();
+
         /* Contact shadows */
         blobShadow(BX, BZ, 46, 0.55);
         Object.keys(BAYS).forEach((k) => blobShadow(BAYS[k].x, BAYS[k].z, 48, 0.4));
         const tipFloor = arm.tip;
         blobShadow(tipFloor[0], tipFloor[2], 20, clamp(0.35 - tipFloor[1] / 600, 0.08, 0.3));
+    }
+
+    const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    const compact = () => W < 640;
+
+    function floorPath(poly, y) {
+        ctx.beginPath();
+        poly.forEach(function (p, i) {
+            const q = project([p[0], y || 0, p[1]]);
+            if (i) { ctx.lineTo(q[0], q[1]); } else { ctx.moveTo(q[0], q[1]); }
+        });
+    }
+
+    function drawZones() {
+        ctx.save();
+        ZONES.forEach(function (z) {
+            floorPath(z.poly, 0.2);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(" + z.color + ",0.035)";
+            ctx.fill();
+            ctx.setLineDash([6, 6]);
+            ctx.lineDashOffset = -state.time * 4;
+            ctx.strokeStyle = "rgba(" + z.color + ",0.5)";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            if (!compact()) {
+                const t = project([z.tag[0], 0, z.tag[1]]);
+                ctx.setLineDash([]);
+                ctx.font = "700 9.5px " + MONO;
+                ctx.fillStyle = "rgba(" + z.color + ",0.85)";
+                ctx.fillText(z.label, t[0] + 4, t[1] - 4);
+            }
+        });
+        ctx.restore();
+    }
+
+    function drawCables() {
+        ctx.save();
+        ctx.lineJoin = "round";
+        LINK_INFO.forEach(function (info) {
+            floorPath(info.pts, 0.4);
+            if (info.key === "span") {
+                ctx.setLineDash([3, 4]);
+                ctx.strokeStyle = "rgba(43,255,136,0.35)";
+            } else {
+                ctx.setLineDash([]);
+                ctx.strokeStyle = "rgba(59,224,255,0.2)";
+            }
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        /* Normal traffic rides the cables (under the equipment) */
+        net.packets.forEach(function (p) {
+            if (p.kind !== "data") { return; }
+            const q = pathPoint(p.info, p.s);
+            glowDot(project([q[0], p.y, q[1]]), p.color, 2, 7);
+        });
+        ctx.restore();
+    }
+
+    function glowDot(q, color, core, halo) {
+        const g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], halo);
+        g.addColorStop(0, "rgba(" + color + ",0.8)");
+        g.addColorStop(1, "rgba(" + color + ",0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], halo, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgb(" + color + ")";
+        ctx.beginPath();
+        ctx.arc(q[0], q[1], core, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    /* Attacks, anomalies, alert rings and device tags (drawn on top) */
+    function drawSecurityOverlay() {
+        ctx.save();
+
+        net.packets.forEach(function (p) {
+            if (p.kind === "data") { return; }
+            const q = pathPoint(p.info, p.s);
+            if (p.kind === "threat") {
+                /* dashed trace from the internet edge */
+                const a = project([INTERNET[0], p.y, INTERNET[1]]);
+                const b = project([q[0], p.y, q[1]]);
+                ctx.setLineDash([4, 5]);
+                ctx.strokeStyle = "rgba(255,77,109,0.45)";
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(a[0], a[1]);
+                ctx.lineTo(b[0], b[1]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                glowDot(b, p.color, 3, 12);
+            } else {
+                glowDot(project([q[0], p.y, q[1]]), p.color, 3, 11);
+            }
+        });
+
+        ctx.font = "700 10px " + MONO;
+        ctx.textBaseline = "middle";
+
+        net.fx.forEach(function (f) {
+            const age = state.time - f.t0;
+            const q = project(f.pos);
+            const a = clamp(1 - age / 2.2, 0, 1);
+            ctx.globalAlpha = a;
+            ctx.strokeStyle = "rgb(" + f.color + ")";
+            ctx.lineWidth = 1.6;
+            for (let k = 0; k < 2; k++) {
+                const r = 6 + ((age * 46 + k * 18) % 44);
+                ctx.beginPath();
+                ctx.arc(q[0], q[1], r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            if (!compact()) {
+                const tw = ctx.measureText(f.text).width + 10;
+                const tx = q[0] - tw / 2;
+                const ty = q[1] - 34;
+                ctx.fillStyle = "rgb(" + f.color + ")";
+                ctx.fillRect(tx, ty - 8, tw, 16);
+                ctx.fillStyle = "rgb(5,9,20)";
+                ctx.fillText(f.text, tx + 5, ty);
+            }
+        });
+        ctx.globalAlpha = 1;
+
+        if (!compact()) {
+            ctx.font = "600 9px " + MONO;
+            TAGS.forEach(function (t) {
+                const q = project(t.at);
+                ctx.fillStyle = "rgba(" + t.c + ",0.9)";
+                ctx.fillRect(q[0] - 2, q[1] - 2, 4, 4);
+                ctx.fillStyle = "rgba(220,232,250,0.78)";
+                ctx.fillText(t.name, q[0] + 6, q[1]);
+            });
+            const inet = project([INTERNET[0], 40, INTERNET[1]]);
+            ctx.fillStyle = "rgba(255,77,109,0.75)";
+            ctx.fillText("INTERNET / IT", inet[0] - 30, inet[1] - 10);
+        }
+
+        ctx.restore();
     }
 
     function itemMatrix(it) {
@@ -1161,6 +1554,20 @@
 
         statics.forEach((s) => collect(s.mesh, null, s.bias, faces));
 
+        /* Status lights, firewall + sensor strips */
+        leds.forEach(function (l) {
+            const v = l.mode === "fade"
+                ? 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(state.time * l.rate + l.phase))
+                : (Math.sin(state.time * l.rate + l.phase) > -0.2 ? 1 : 0.2);
+            collect(l.mesh, null, -1, faces, { alpha: v });
+        });
+        collect(FW_STRIP, null, -1, faces, { alpha: 0.45 + 0.55 * net.fwFlash });
+        if (net.ndrAmber) {
+            collect(NDR_ALERT, null, -1, faces, { alpha: 0.5 + 0.5 * Math.abs(Math.sin(state.time * 8)) });
+        } else {
+            collect(NDR_STRIP, null, -1, faces, { alpha: 0.85 });
+        }
+
         /* Moving belt cleats */
         for (let x = BELT_X0 + state.stripe; x < BELT_X1 - 2; x += 18) {
             collect(quad([[x, BELT_TOP + 0.2, -BELT_Z], [x, BELT_TOP + 0.2, BELT_Z], [x + 3, BELT_TOP + 0.2, BELT_Z], [x + 3, BELT_TOP + 0.2, -BELT_Z]], C.stripe), null, 4, faces);
@@ -1228,6 +1635,7 @@
         }
 
         drawBayLabels();
+        drawSecurityOverlay();
         drawDetections(itemProjections);
     }
 
